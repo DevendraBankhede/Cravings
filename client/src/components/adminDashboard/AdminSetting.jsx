@@ -184,6 +184,9 @@ const AdminSetting = () => {
             </div>
           </div>
         </div>
+
+        {/* Restaurant Onboarding & Status Management Section */}
+        <AdminRestaurantApprovalSection />
       </div>
 
       {isPasswordChangeModalOpen && (
@@ -193,6 +196,104 @@ const AdminSetting = () => {
         />
       )}
     </>
+  );
+};
+
+const AdminRestaurantApprovalSection = () => {
+  const [restaurants, setRestaurants] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const fetchRestaurants = async () => {
+    try {
+      setIsLoading(true);
+      const res = await api.get("/admin/restaurants");
+      setRestaurants(res.data.data || []);
+    } catch (error) {
+      toast.error("Failed to load restaurants");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchRestaurants();
+  }, []);
+
+  const handleStatusChange = async (restaurantId, status) => {
+    try {
+      await api.patch(`/admin/restaurant/${restaurantId}/status`, { status });
+      toast.success(`Restaurant status updated to ${status}`);
+      fetchRestaurants();
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to update restaurant status");
+    }
+  };
+
+  if (isLoading) return <div className="p-4 text-xs text-(--color-secondary)">Loading restaurants...</div>;
+
+  return (
+    <div className="bg-(--color-base-200) rounded-lg p-6">
+      <h3 className="text-lg font-semibold mb-4 text-(--color-base-content)">
+        Restaurant Approvals & Onboarding Management
+      </h3>
+      {restaurants.length === 0 ? (
+        <p className="text-xs text-(--color-secondary)">No restaurants registered on the platform yet.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="border-b border-(--color-base-300) text-(--color-secondary)">
+                <th className="py-2">Restaurant</th>
+                <th className="py-2">Manager</th>
+                <th className="py-2">Type</th>
+                <th className="py-2">Current Status</th>
+                <th className="py-2 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {restaurants.map((rest) => (
+                <tr key={rest._id} className="border-b border-(--color-base-300)">
+                  <td className="py-2.5 font-bold">{rest.restaurantName}</td>
+                  <td className="py-2.5">{rest.managerId?.fullName || "N/A"}</td>
+                  <td className="py-2.5 capitalize">{rest.restaurantType}</td>
+                  <td className="py-2.5">
+                    <span
+                      className={`px-2 py-0.5 rounded-full font-semibold capitalize ${
+                        rest.status === "active"
+                          ? "bg-green-100 text-green-700"
+                          : rest.status === "blocked"
+                          ? "bg-red-100 text-red-700"
+                          : "bg-amber-100 text-amber-700"
+                      }`}
+                    >
+                      {rest.status}
+                    </span>
+                  </td>
+                  <td className="py-2.5 text-right space-x-1">
+                    {rest.status !== "active" && (
+                      <button
+                        onClick={() => handleStatusChange(rest._id, "active")}
+                        className="px-2 py-1 bg-green-600 text-white rounded font-medium hover:bg-green-700"
+                      >
+                        Approve / Activate
+                      </button>
+                    )}
+                    {rest.status !== "blocked" && (
+                      <button
+                        onClick={() => handleStatusChange(rest._id, "blocked")}
+                        className="px-2 py-1 bg-red-600 text-white rounded font-medium hover:bg-red-700"
+                      >
+                        Block
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
   );
 };
 
